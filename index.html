@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHIORI — Danh Mục Sách Đọc Cá Nhân</title>
+  <meta name="description" content="Thư viện read list cá nhân tối giản cho văn học dịch tiếng Việt: Trinh thám Nhật, Thriller, Mystery, Fiction & Fantasy." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Masthead -->
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand" id="brandHome" role="button" tabindex="0" aria-label="Về trang chủ">
+        <span class="brand-mark">栞</span>
+        <div class="brand-text">
+          <span class="brand-name">SHIORI</span>
+          <span class="brand-sub" id="catalogCounter">Đang tải danh mục...</span>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Điều hướng chính">
+        <button class="nav-tab active" data-view="catalog">Danh mục</button>
+        <button class="nav-tab" data-view="timeline">Mới xuất bản VN</button>
+        <button class="nav-tab" data-view="my-list">
+          Tủ sách của tôi
+          <span class="nav-badge" id="myListCount">0</span>
+        </button>
+        <button class="nav-tab" data-view="stats">Thống kê</button>
+      </nav>
+
+      <div class="header-actions">
+        <button class="btn-ghost" id="btnAddBook" title="Thêm sách mới">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="hide-sm">Thêm sách</span>
+        </button>
+        <button class="btn-icon" id="btnBackup" title="Sao lưu / Nhập dữ liệu JSON" aria-label="Sao lưu dữ liệu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button class="btn-icon" id="btnTheme" title="Chuyển chế độ Sáng / Tối" aria-label="Đổi giao diện">
+          <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="container">
+    <!-- Editorial Intro Strip (Catalog & Timeline) -->
+    <section class="editorial-hero" id="editorialHero">
+      <div class="hero-left">
+        <p class="eyebrow" id="heroEyebrow">VĂN HỌC DỊCH TIẾNG VIỆT · TUYỂN CHỌN</p>
+        <h1 class="hero-title" id="heroTitle">Thư mục sách cần đọc</h1>
+      </div>
+      <div class="hero-right">
+        <p class="hero-desc" id="heroDesc">
+          Tuyển tập sách dịch tiếng Việt tuyển chọn từ Nhã Nam, IPM, NXB Trẻ, 1980 Books và nhiều đơn vị phát hành — ưu tiên trinh thám, giật gân Nhật Bản cùng các tác phẩm Mystery, Thriller, Fiction &amp; Fantasy đáng đọc.
+        </p>
+      </div>
+    </section>
+
+    <!-- View 1 & 2 & 3 Shared Filter Bar (hidden in Stats) -->
+    <section class="controls-section" id="controlsSection">
+      <!-- Search + Sort + Layout Row -->
+      <div class="search-row">
+        <div class="search-box">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="searchInput" placeholder="Tìm tên sách, tác giả (Keigo, Minato Kanae, Agatha...), nhà xuất bản, từ khóa..." autocomplete="off" />
+          <button class="search-clear" id="searchClear" aria-label="Xóa tìm kiếm" style="display:none">×</button>
+        </div>
+
+        <div class="sort-and-view">
+          <label class="sr-only" for="sortSelect">Sắp xếp</label>
+          <select id="sortSelect" class="editorial-select">
+            <option value="featured">Sắp xếp: Đề xuất nổi bật</option>
+            <option value="vn_newest">Mới xuất bản nhất tại VN</option>
+            <option value="vn_oldest">Cũ đến mới tại VN</option>
+            <option value="popular">Đọc nhiều &amp; Đánh giá cao</option>
+            <option value="my_rating">Điểm cá nhân cao nhất</option>
+            <option value="title_asc">Tên sách (A → Z)</option>
+          </select>
+
+          <div class="view-toggle" role="group" aria-label="Chế độ hiển thị">
+            <button class="view-btn active" id="btnViewGrid" title="Lưới bìa sách">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            </button>
+            <button class="view-btn" id="btnViewList" title="Danh sách mục lục">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Focus Pills -->
+      <div class="pills-row">
+        <div class="pill-group" id="originPills" role="group" aria-label="Khu vực văn học">
+          <button class="pill active" data-origin="all">Tất cả</button>
+          <button class="pill" data-origin="jp_mystery">Trinh thám &amp; Giật gân Nhật</button>
+          <button class="pill" data-origin="Nhật Bản">Văn học Nhật</button>
+          <button class="pill" data-origin="Âu - Mỹ">Âu – Mỹ</button>
+          <button class="pill" data-origin="Châu Á khác">Châu Á khác</button>
+          <button class="pill" data-origin="favorites">★ Tác giả ưu tiên</button>
+        </div>
+
+        <div class="pill-divider"></div>
+
+        <div class="pill-group" id="genrePills" role="group" aria-label="Thể loại">
+          <button class="pill active" data-genre="all">Mọi thể loại</button>
+          <button class="pill" data-genre="Trinh thám">Trinh thám</button>
+          <button class="pill" data-genre="Thriller">Thriller</button>
+          <button class="pill" data-genre="Mystery">Mystery</button>
+          <button class="pill" data-genre="Fiction">Fiction</button>
+          <button class="pill" data-genre="Fantasy">Fantasy</button>
+        </div>
+      </div>
+
+      <!-- Refined Dropdown Filters -->
+      <div class="dropdown-row">
+        <select id="authorFilter" class="editorial-select compact">
+          <option value="all">Tác giả: Tất cả</option>
+        </select>
+        <select id="publisherFilter" class="editorial-select compact">
+          <option value="all">Nhà phát hành: Tất cả</option>
+        </select>
+        <select id="yearFilter" class="editorial-select compact">
+          <option value="all">Xuất bản tại VN: Mọi năm</option>
+          <option value="2026">2026 (Mới nhất)</option>
+          <option value="2025">2025</option>
+          <option value="2024">2024</option>
+          <option value="2023">2023</option>
+          <option value="2022">2022</option>
+          <option value="2020_2021">2020 – 2021</option>
+          <option value="before_2020">Trước 2020 / Kinh điển</option>
+        </select>
+        <select id="statusFilter" class="editorial-select compact">
+          <option value="all">Trạng thái: Tất cả</option>
+          <option value="want">Muốn đọc</option>
+          <option value="reading">Đang đọc</option>
+          <option value="read">Đã đọc</option>
+          <option value="unmarked">Chưa đánh dấu</option>
+        </select>
+
+        <button class="btn-reset" id="btnResetFilters" style="display:none">Đặt lại bộ lọc</button>
+        <span class="result-meta" id="resultMeta"></span>
+      </div>
+    </section>
+
+    <!-- My List Status Bar (visible only on my-list view) -->
+    <section class="mylist-bar" id="myListBar" style="display:none">
+      <button class="mylist-tab active" data-ml="all">Tất cả đã lưu <span class="ml-count" id="mlAll">0</span></button>
+      <button class="mylist-tab" data-ml="want">Muốn đọc <span class="ml-count" id="mlWant">0</span></button>
+      <button class="mylist-tab" data-ml="reading">Đang đọc <span class="ml-count" id="mlReading">0</span></button>
+      <button class="mylist-tab" data-ml="read">Đã đọc <span class="ml-count" id="mlRead">0</span></button>
+    </section>
+
+    <!-- Timeline Year Jump Strip (visible only on timeline view) -->
+    <section class="timeline-jump" id="timelineJump" style="display:none"></section>
+
+    <!-- Catalog / My List Container -->
+    <section id="catalogContainer">
+      <div class="books-grid" id="booksGrid"></div>
+      <div class="books-list" id="booksList" style="display:none"></div>
+      <div class="timeline-view" id="timelineView" style="display:none"></div>
+      <div class="empty-state" id="emptyState" style="display:none">
+        <p class="empty-title">Không tìm thấy đầu sách phù hợp</p>
+        <p class="empty-sub">Thử đổi bộ lọc, từ khóa tìm kiếm hoặc thêm cuốn sách bạn yêu thích vào thư viện.</p>
+        <button class="btn-solid" id="btnEmptyReset">Hiển thị toàn bộ danh mục</button>
+      </div>
+      <div class="load-more-wrap" id="loadMoreWrap" style="display:none">
+        <button class="btn-outline" id="btnLoadMore">Xem thêm sách</button>
+        <button class="btn-text" id="btnShowAll">Hiển thị tất cả</button>
+      </div>
+    </section>
+
+    <!-- Stats View -->
+    <section id="statsView" class="stats-view" style="display:none"></section>
+  </main>
+
+  <!-- Editorial Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>SHIORI — Thư viện Read List cá nhân</span>
+      <span class="footer-dot">·</span>
+      <span>Dữ liệu tổng hợp từ Nhã Nam, IPM, NXB Trẻ, 1980 Books &amp; Tiki</span>
+      <span class="footer-dot">·</span>
+      <span>Lưu trữ cục bộ trên trình duyệt (JSON Backup)</span>
+    </div>
+  </footer>
+
+  <!-- Book Detail Slide-over Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+  <aside class="detail-drawer" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+    <div class="drawer-topbar">
+      <span class="drawer-index" id="drawerIndex">№ 001</span>
+      <div class="drawer-top-actions">
+        <button class="btn-ghost small" id="btnEditCurrentBook">Chỉnh sửa</button>
+        <button class="btn-icon" id="btnCloseDrawer" aria-label="Đóng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <!-- Add / Edit Book Modal -->
+  <div class="modal-backdrop" id="bookModalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle">
+      <div class="modal-header">
+        <h2 id="bookModalTitle">Thêm sách mới vào Read List</h2>
+        <button class="btn-icon" id="btnCloseBookModal" aria-label="Đóng">×</button>
+      </div>
+      <form id="bookForm" class="modal-form">
+        <input type="hidden" id="fBookId" />
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="fTitle">Tên sách (tiếng Việt) *</label>
+            <input type="text" id="fTitle" required placeholder="VD: Án mạng nhà Thập Giác" />
+          </div>
+          <div class="form-field">
+            <label for="fAuthor">Tác giả *</label>
+            <input type="text" id="fAuthor" required placeholder="VD: Ayatsuji Yukito" />
+          </div>
+          <div class="form-field">
+            <label for="fOrigin">Khu vực văn học</label>
+            <select id="fOrigin">
+              <option value="Nhật Bản">Nhật Bản</option>
+              <option value="Âu - Mỹ">Âu – Mỹ</option>
+              <option value="Châu Á khác">Châu Á khác</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="fGenre">Thể loại chính</label>
+            <select id="fGenre">
+              <option value="Trinh thám">Trinh thám</option>
+              <option value="Thriller">Thriller</option>
+              <option value="Mystery">Mystery</option>
+              <option value="Fiction">Fiction</option>
+              <option value="Fantasy">Fantasy</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="fPublisher">Nhà phát hành tại VN</label>
+            <input type="text" id="fPublisher" placeholder="Nhã Nam, IPM, NXB Trẻ, 1980 Books..." />
+          </div>
+          <div class="form-field">
+            <label for="fReleaseDate">Ngày/Năm xuất bản tại VN</label>
+            <input type="text" id="fReleaseDate" placeholder="YYYY-MM-DD hoặc YYYY (VD: 2025-08-15)" />
+          </div>
+          <div class="form-field">
+            <label for="fPages">Số trang</label>
+            <input type="number" id="fPages" min="0" placeholder="VD: 380" />
+          </div>
+          <div class="form-field">
+            <label for="fTranslator">Dịch giả</label>
+            <input type="text" id="fTranslator" placeholder="Tên dịch giả (nếu có)" />
+          </div>
+          <div class="form-field">
+            <label for="fStatus">Trạng thái đọc</label>
+            <select id="fStatus">
+              <option value="want">Muốn đọc</option>
+              <option value="reading">Đang đọc</option>
+              <option value="read">Đã đọc</option>
+              <option value="">Chưa đánh dấu</option>
+            </select>
+          </div>
+          <div class="form-field full">
+            <label for="fCover">Link ảnh bìa (URL)</label>
+            <input type="url" id="fCover" placeholder="https://..." />
+          </div>
+          <div class="form-field full">
+            <label for="fSummary">Tóm tắt ngắn</label>
+            <textarea id="fSummary" rows="3" placeholder="Tóm tắt bối cảnh và nội dung chính của cuốn sách..."></textarea>
+          </div>
+          <div class="form-field full">
+            <label for="fOutline">Đề mục nội dung (mỗi dòng 1 ý theo dạng Tiêu đề: Nội dung)</label>
+            <textarea id="fOutline" rows="4" placeholder="Bối cảnh: ...&#10;Nút thắt chính: ...&#10;Điểm nhấn: ..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-danger-ghost" id="btnDeleteCustomBook" style="display:none">Xóa sách này</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn-ghost" id="btnCancelBookModal">Hủy</button>
+            <button type="submit" class="btn-solid">Lưu sách</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Backup / Export-Import Modal -->
+  <div class="modal-backdrop" id="backupModalBackdrop" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+      <div class="modal-header">
+        <h2 id="backupModalTitle">Sao lưu &amp; Đồng bộ cá nhân</h2>
+        <button class="btn-icon" id="btnCloseBackupModal" aria-label="Đóng">×</button>
+      </div>
+      <div class="backup-body">
+        <p class="backup-desc">
+          Trạng thái đọc, đánh giá sao, ghi chú cảm nhận, mục tiêu năm và các cuốn sách bạn tự thêm đều được lưu trên trình duyệt này. Xuất file JSON để sao lưu hoặc chuyển sang máy tính / điện thoại khác.
+        </p>
+        <div class="backup-actions">
+          <button class="btn-solid full-width" id="btnExportJson">Xuất file sao lưu (.json)</button>
+          <label class="btn-outline full-width file-btn">
+            Nhập file sao lưu (.json)
+            <input type="file" id="inputImportJson" accept=".json,application/json" hidden />
+          </label>
+        </div>
+        <p class="backup-status" id="backupStatus"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Catalog Data (works both via file:// and static hosting!) -->
+  <script src="data/books.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
