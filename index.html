@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SHIORI — Danh Mục Sách Đọc Cá Nhân</title>
-  <meta name="description" content="Thư viện read list cá nhân tối giản cho văn học dịch tiếng Việt: Trinh thám Nhật, Thriller, Mystery, Fiction & Fantasy." />
+  <meta name="description" content="Thư viện read list cá nhân tối giản cho tiểu thuyết dịch tiếng Việt: Trinh thám Nhật, Thriller, Mystery, Kinh dị, Fantasy, Sci-Fi & Kinh điển." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
@@ -50,26 +50,26 @@
 
   <!-- Main Workspace -->
   <main class="container">
-    <!-- Editorial Intro Strip (Catalog & Timeline) -->
+    <!-- Editorial Intro Strip -->
     <section class="editorial-hero" id="editorialHero">
       <div class="hero-left">
-        <p class="eyebrow" id="heroEyebrow">VĂN HỌC DỊCH TIẾNG VIỆT · TUYỂN CHỌN</p>
+        <p class="eyebrow" id="heroEyebrow">TIỂU THUYẾT DỊCH TIẾNG VIỆT · 100% FICTION</p>
         <h1 class="hero-title" id="heroTitle">Thư mục sách cần đọc</h1>
       </div>
       <div class="hero-right">
         <p class="hero-desc" id="heroDesc">
-          Tuyển tập sách dịch tiếng Việt tuyển chọn từ Nhã Nam, IPM, NXB Trẻ, 1980 Books và nhiều đơn vị phát hành — ưu tiên trinh thám, giật gân Nhật Bản cùng các tác phẩm Mystery, Thriller, Fiction &amp; Fantasy đáng đọc.
+          Kho tiểu thuyết dịch tuyển chọn từ Nhã Nam, IPM, NXB Trẻ, 1980 Books, Bách Việt &amp; Tiki — từ các kiệt tác kinh điển dễ đọc đến những ấn bản trinh thám, giật gân Nhật Bản, châu Á và Âu–Mỹ mới xuất bản 2024–2026.
         </p>
       </div>
     </section>
 
-    <!-- View 1 & 2 & 3 Shared Filter Bar (hidden in Stats) -->
+    <!-- Shared Filter Bar (hidden in Stats) -->
     <section class="controls-section" id="controlsSection">
       <!-- Search + Sort + Layout Row -->
       <div class="search-row">
         <div class="search-box">
           <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="searchInput" placeholder="Tìm tên sách, tác giả (Keigo, Minato Kanae, Agatha...), nhà xuất bản, từ khóa..." autocomplete="off" />
+          <input type="text" id="searchInput" placeholder="Tìm tên sách (22/11/63, Người ếch, Tiếng chó tru...), tác giả, nhà xuất bản, nội dung..." autocomplete="off" />
           <button class="search-clear" id="searchClear" aria-label="Xóa tìm kiếm" style="display:none">×</button>
         </div>
 
@@ -95,26 +95,35 @@
         </div>
       </div>
 
-      <!-- Quick Focus Pills -->
+      <!-- Origin / Focus Row -->
       <div class="pills-row">
+        <span class="filter-row-label">Khu vực</span>
         <div class="pill-group" id="originPills" role="group" aria-label="Khu vực văn học">
           <button class="pill active" data-origin="all">Tất cả</button>
           <button class="pill" data-origin="jp_mystery">Trinh thám &amp; Giật gân Nhật</button>
           <button class="pill" data-origin="Nhật Bản">Văn học Nhật</button>
+          <button class="pill" data-origin="Châu Á khác">Châu Á khác (Trung · Hàn · HK)</button>
           <button class="pill" data-origin="Âu - Mỹ">Âu – Mỹ</button>
-          <button class="pill" data-origin="Châu Á khác">Châu Á khác</button>
-          <button class="pill" data-origin="favorites">★ Tác giả ưu tiên</button>
+          <button class="pill" data-origin="favorites">★ Tác giả nổi bật</button>
         </div>
+      </div>
 
-        <div class="pill-divider"></div>
-
-        <div class="pill-group" id="genrePills" role="group" aria-label="Thể loại">
+      <!-- Multi-Genre Filter Row (Combinable!) -->
+      <div class="pills-row">
+        <span class="filter-row-label" title="Có thể chọn nhiều thể loại cùng lúc">Thể loại</span>
+        <div class="pill-group" id="genrePills" role="group" aria-label="Lọc đa thể loại">
           <button class="pill active" data-genre="all">Mọi thể loại</button>
           <button class="pill" data-genre="Trinh thám">Trinh thám</button>
-          <button class="pill" data-genre="Thriller">Thriller</button>
-          <button class="pill" data-genre="Mystery">Mystery</button>
-          <button class="pill" data-genre="Fiction">Fiction</button>
-          <button class="pill" data-genre="Fantasy">Fantasy</button>
+          <button class="pill" data-genre="Thriller / Giật gân">Thriller / Giật gân</button>
+          <button class="pill" data-genre="Bí ẩn / Mystery">Bí ẩn / Mystery</button>
+          <button class="pill" data-genre="Honkaku / Phòng kín">Honkaku / Phòng kín</button>
+          <button class="pill" data-genre="Kinh dị">Kinh dị</button>
+          <button class="pill" data-genre="Tâm lý / Xã hội">Tâm lý / Xã hội</button>
+          <button class="pill" data-genre="Fantasy / Kỳ ảo">Fantasy / Kỳ ảo</button>
+          <button class="pill" data-genre="Sci-Fi / Viễn tưởng">Sci-Fi / Viễn tưởng</button>
+          <button class="pill" data-genre="Kinh điển">Kinh điển</button>
+          <button class="pill" data-genre="Văn học hiện đại">Văn học hiện đại</button>
+          <button class="pill" data-genre="Phiêu lưu">Phiêu lưu</button>
         </div>
       </div>
 
@@ -149,7 +158,10 @@
       </div>
     </section>
 
-    <!-- My List Status Bar (visible only on my-list view) -->
+    <!-- Author Spotlight Banner (shown when filtering by an author) -->
+    <section class="author-spotlight" id="authorSpotlight" style="display:none"></section>
+
+    <!-- My List Status Bar -->
     <section class="mylist-bar" id="myListBar" style="display:none">
       <button class="mylist-tab active" data-ml="all">Tất cả đã lưu <span class="ml-count" id="mlAll">0</span></button>
       <button class="mylist-tab" data-ml="want">Muốn đọc <span class="ml-count" id="mlWant">0</span></button>
@@ -157,7 +169,7 @@
       <button class="mylist-tab" data-ml="read">Đã đọc <span class="ml-count" id="mlRead">0</span></button>
     </section>
 
-    <!-- Timeline Year Jump Strip (visible only on timeline view) -->
+    <!-- Timeline Year Jump Strip -->
     <section class="timeline-jump" id="timelineJump" style="display:none"></section>
 
     <!-- Catalog / My List Container -->
@@ -167,7 +179,7 @@
       <div class="timeline-view" id="timelineView" style="display:none"></div>
       <div class="empty-state" id="emptyState" style="display:none">
         <p class="empty-title">Không tìm thấy đầu sách phù hợp</p>
-        <p class="empty-sub">Thử đổi bộ lọc, từ khóa tìm kiếm hoặc thêm cuốn sách bạn yêu thích vào thư viện.</p>
+        <p class="empty-sub">Thử bỏ bớt thẻ thể loại, đổi từ khóa tìm kiếm hoặc thêm cuốn sách bạn yêu thích vào thư viện.</p>
         <button class="btn-solid" id="btnEmptyReset">Hiển thị toàn bộ danh mục</button>
       </div>
       <div class="load-more-wrap" id="loadMoreWrap" style="display:none">
@@ -185,7 +197,7 @@
     <div class="footer-inner">
       <span>SHIORI — Thư viện Read List cá nhân</span>
       <span class="footer-dot">·</span>
-      <span>Dữ liệu tổng hợp từ Nhã Nam, IPM, NXB Trẻ, 1980 Books &amp; Tiki</span>
+      <span>100% tiểu thuyết dịch tiếng Việt · Nội dung tóm tắt gốc từ Nhã Nam, IPM, NXB Trẻ, 1980 Books &amp; Tiki</span>
       <span class="footer-dot">·</span>
       <span>Lưu trữ cục bộ trên trình duyệt (JSON Backup)</span>
     </div>
@@ -218,11 +230,11 @@
         <div class="form-grid">
           <div class="form-field full">
             <label for="fTitle">Tên sách (tiếng Việt) *</label>
-            <input type="text" id="fTitle" required placeholder="VD: Án mạng nhà Thập Giác" />
+            <input type="text" id="fTitle" required placeholder="VD: Người Ếch - Kẻ Giết Người Hàng Loạt" />
           </div>
           <div class="form-field">
             <label for="fAuthor">Tác giả *</label>
-            <input type="text" id="fAuthor" required placeholder="VD: Ayatsuji Yukito" />
+            <input type="text" id="fAuthor" required placeholder="VD: Shichiri Nakayama" />
           </div>
           <div class="form-field">
             <label for="fOrigin">Khu vực văn học</label>
@@ -232,15 +244,9 @@
               <option value="Châu Á khác">Châu Á khác</option>
             </select>
           </div>
-          <div class="form-field">
-            <label for="fGenre">Thể loại chính</label>
-            <select id="fGenre">
-              <option value="Trinh thám">Trinh thám</option>
-              <option value="Thriller">Thriller</option>
-              <option value="Mystery">Mystery</option>
-              <option value="Fiction">Fiction</option>
-              <option value="Fantasy">Fantasy</option>
-            </select>
+          <div class="form-field full">
+            <label>Thể loại (có thể chọn nhiều)</label>
+            <div class="genre-checkbox-grid" id="fGenresWrap"></div>
           </div>
           <div class="form-field">
             <label for="fPublisher">Nhà phát hành tại VN</label>
@@ -267,17 +273,13 @@
               <option value="">Chưa đánh dấu</option>
             </select>
           </div>
-          <div class="form-field full">
+          <div class="form-field">
             <label for="fCover">Link ảnh bìa (URL)</label>
             <input type="url" id="fCover" placeholder="https://..." />
           </div>
           <div class="form-field full">
-            <label for="fSummary">Tóm tắt ngắn</label>
-            <textarea id="fSummary" rows="3" placeholder="Tóm tắt bối cảnh và nội dung chính của cuốn sách..."></textarea>
-          </div>
-          <div class="form-field full">
-            <label for="fOutline">Đề mục nội dung (mỗi dòng 1 ý theo dạng Tiêu đề: Nội dung)</label>
-            <textarea id="fOutline" rows="4" placeholder="Bối cảnh: ...&#10;Nút thắt chính: ...&#10;Điểm nhấn: ..."></textarea>
+            <label for="fDescription">Giới thiệu nội dung sách (dán từ web sách / NXB — mỗi đoạn cách nhau 1 dòng trống)</label>
+            <textarea id="fDescription" rows="6" placeholder="Dán nguyên văn phần giới thiệu sách từ Tiki, Fahasa, Nhã Nam, IPM..."></textarea>
           </div>
         </div>
         <div class="modal-footer">
@@ -317,7 +319,8 @@
   <!-- Toast Notification -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <!-- Catalog Data (works both via file:// and static hosting!) -->
+  <!-- Catalog & Author Bio Data -->
+  <script src="data/authors.js"></script>
   <script src="data/books.js"></script>
   <script src="app.js"></script>
 </body>

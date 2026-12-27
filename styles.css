@@ -413,9 +413,19 @@ body {
 
 .pills-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
-  flex-wrap: wrap;
+}
+
+.filter-row-label {
+  flex-shrink: 0;
+  width: 66px;
+  padding-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
 }
 
 .pill-group {
@@ -662,6 +672,182 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.card-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.card-genre-pill {
+  font-size: 10px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  color: var(--ink-muted);
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+
+/* --- Author Spotlight Banner --- */
+.author-spotlight {
+  margin-top: 24px;
+  padding: 24px 26px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+.author-spot-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.author-spot-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+  margin: 0 0 6px;
+}
+
+.author-spot-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.author-spot-tagline {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  font-style: italic;
+  color: var(--ink-secondary);
+}
+
+.author-spot-bio {
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--ink-secondary);
+  max-width: 880px;
+}
+
+.author-awards-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.award-badge {
+  font-size: 11px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius);
+}
+
+/* --- Verbatim Bookstore Synopsis & Author Bio Card inside Drawer --- */
+.source-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  margin-left: 8px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.verbatim-body {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.verbatim-para {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.76;
+  color: var(--ink-secondary);
+}
+
+.verbatim-para:first-child {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.author-bio-card {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.author-bio-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.author-bio-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.author-bio-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.author-bio-tagline {
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--ink-secondary);
+}
+
+.author-bio-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: var(--ink-secondary);
+}
+
+.author-bio-actions {
+  margin-top: 14px;
+}
+
+/* Multi-genre checkboxes in Add/Edit modal */
+.genre-checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.genre-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink);
+  cursor: pointer;
 }
 
 .card-meta-line {

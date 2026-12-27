@@ -1,6 +1,6 @@
 /* ==========================================================================
-   SHIORI — Personal Vietnamese Read List App
-   Static, zero-dependency, LocalStorage persisted + JSON export/import.
+   SHIORI — Personal Vietnamese Fiction Read List App (v2)
+   Multi-genre filtering, verbatim bookstore synopses, author profiles & awards.
    ========================================================================== */
 
 (function () {
@@ -8,6 +8,20 @@
 
   const STORAGE_KEY = 'shiori_readlist_state_v1';
   const PAGE_SIZE = 48;
+
+  const ALL_GENRES = [
+    'Trinh thám',
+    'Thriller / Giật gân',
+    'Bí ẩn / Mystery',
+    'Honkaku / Phòng kín',
+    'Kinh dị',
+    'Tâm lý / Xã hội',
+    'Fantasy / Kỳ ảo',
+    'Sci-Fi / Viễn tưởng',
+    'Kinh điển',
+    'Văn học hiện đại',
+    'Phiêu lưu'
+  ];
 
   const STATUS_LABELS = {
     '': 'Chưa lưu',
@@ -25,9 +39,9 @@
         return {
           theme: parsed.theme || 'light',
           goalYear: parsed.goalYear || 24,
-          records: parsed.records || {}, // { [bookId]: { status, rating, note, updatedAt, finishedYear } }
+          records: parsed.records || {},
           customBooks: parsed.customBooks || [],
-          bookEdits: parsed.bookEdits || {} // { [bookId]: partialOverrides }
+          bookEdits: parsed.bookEdits || {}
         };
       }
     } catch (e) {
@@ -51,13 +65,13 @@
     view: 'catalog', // 'catalog' | 'timeline' | 'my-list' | 'stats'
     layout: 'grid',  // 'grid' | 'list'
     search: '',
-    origin: 'all',   // 'all' | 'jp_mystery' | 'Nhật Bản' | 'Âu - Mỹ' | 'Châu Á khác' | 'favorites'
-    genre: 'all',
+    origin: 'all',
+    genres: new Set(), // Multi-genre combinable filter!
     author: 'all',
     publisher: 'all',
     year: 'all',
     status: 'all',
-    myListSub: 'all', // 'all' | 'want' | 'reading' | 'read'
+    myListSub: 'all',
     sort: 'featured',
     visibleCount: PAGE_SIZE,
     activeBookId: null
@@ -84,12 +98,52 @@
       .replace(/'/g, '&#39;');
   }
 
+  function getBookGenres(book) {
+    if (Array.isArray(book.genres) && book.genres.length) return book.genres;
+    if (book.genre) return [book.genre];
+    return ['Văn học hiện đại'];
+  }
+
+  function getBookParagraphs(book) {
+    if (Array.isArray(book.paragraphs) && book.paragraphs.length) return book.paragraphs;
+    if (Array.isArray(book.outline) && book.outline.length) return book.outline.map((o) => o.text).filter(Boolean);
+    if (book.summary) return [book.summary];
+    return [];
+  }
+
+  function getAuthorProfile(authorName, allBooks) {
+    const db = window.AUTHORS_DATA || {};
+    if (db[authorName]) return db[authorName];
+    // Case/diacritic tolerant lookup
+    const targetNorm = removeDiacritics(authorName);
+    for (const key of Object.keys(db)) {
+      if (removeDiacritics(key) === targetNorm) return db[key];
+    }
+    // Dynamic graceful fallback based on real books in catalog
+    const authored = allBooks.filter((b) => b.author === authorName);
+    if (!authored.length) return null;
+    const origin = authored[0].origin || 'Quốc tế';
+    const genreSet = new Set();
+    const pubSet = new Set();
+    authored.forEach((b) => {
+      getBookGenres(b).forEach((g) => genreSet.add(g));
+      if (b.publisher) pubSet.add(b.publisher);
+    });
+    const gList = Array.from(genreSet).slice(0, 4).join(', ');
+    const pList = Array.from(pubSet).slice(0, 3).join(', ');
+    return {
+      country: origin,
+      years: '',
+      tagline: `Tác giả văn học ${origin}`,
+      awards: [],
+      bio: `${authorName} có ${authored.length} tác phẩm dịch tiếng Việt trong thư mục này, nổi bật ở các thể loại ${gList} và được phát hành tại Việt Nam qua ${pList || 'các đơn vị uy tín'}.`
+    };
+  }
+
   function formatVnDate(book) {
     if (book.vnReleaseDate && /^\d{4}-\d{2}-\d{2}$/.test(book.vnReleaseDate)) {
       const [y, m, d] = book.vnReleaseDate.split('-');
-      if (m === '06' && d === '01' && (book.source === 'IPM' || book.source === 'Nhã Nam')) {
-        return `Năm ${y}`;
-      }
+      if (m === '06' && d === '01' && (book.source === 'IPM' || book.source === 'Nhã Nam')) return `Năm ${y}`;
       if (m === '01' && d === '01') return `Năm ${y}`;
       return `${d}/${m}/${y}`;
     }
@@ -98,12 +152,8 @@
   }
 
   function formatDateSortKey(book) {
-    if (book.vnReleaseDate && /^\d{4}-\d{2}-\d{2}$/.test(book.vnReleaseDate)) {
-      return book.vnReleaseDate;
-    }
-    if (book.vnReleaseYear && book.vnReleaseYear > 0) {
-      return `${book.vnReleaseYear}-01-01`;
-    }
+    if (book.vnReleaseDate && /^\d{4}-\d{2}-\d{2}$/.test(book.vnReleaseDate)) return book.vnReleaseDate;
+    if (book.vnReleaseYear && book.vnReleaseYear > 0) return `${book.vnReleaseYear}-01-01`;
     return '0000-00-00';
   }
 
@@ -133,12 +183,7 @@
     const base = Array.isArray(window.BOOKS_DATA) ? window.BOOKS_DATA : [];
     const mergedBase = base.map((b, idx) => {
       const edits = userState.bookEdits[b.id];
-      return {
-        ...b,
-        ...(edits || {}),
-        _catalogIdx: idx + 1,
-        _isCustom: false
-      };
+      return { ...b, ...(edits || {}), _catalogIdx: idx + 1, _isCustom: false };
     });
     const custom = (userState.customBooks || []).map((b, idx) => ({
       ...b,
@@ -171,36 +216,39 @@
   function getFilteredBooks() {
     const all = getAllBooks();
     const q = removeDiacritics(ui.search.trim());
+    const selectedGenres = Array.from(ui.genres);
 
     let list = all.filter((b) => {
       const rec = getRecord(b.id);
+      const bGenres = getBookGenres(b);
 
-      // View-level filter for My List
       if (ui.view === 'my-list') {
         if (!rec.status) return false;
         if (ui.myListSub !== 'all' && rec.status !== ui.myListSub) return false;
       }
 
-      // Origin / Focus filter
       if (ui.origin === 'jp_mystery') {
         if (b.origin !== 'Nhật Bản') return false;
-        if (!['Trinh thám', 'Thriller', 'Mystery'].includes(b.genre)) return false;
+        const isMysteryThr = bGenres.some((g) =>
+          ['Trinh thám', 'Thriller / Giật gân', 'Bí ẩn / Mystery', 'Honkaku / Phòng kín', 'Kinh dị'].includes(g)
+        );
+        if (!isMysteryThr) return false;
       } else if (ui.origin === 'favorites') {
         if (!b.favoriteAuthor) return false;
       } else if (ui.origin !== 'all') {
         if (b.origin !== ui.origin) return false;
       }
 
-      // Genre
-      if (ui.genre !== 'all' && b.genre !== ui.genre) return false;
+      // Multi-Genre AND Filter (matches books having ALL selected genres!)
+      if (selectedGenres.length > 0) {
+        for (const sg of selectedGenres) {
+          if (!bGenres.includes(sg)) return false;
+        }
+      }
 
-      // Author
       if (ui.author !== 'all' && b.author !== ui.author) return false;
-
-      // Publisher
       if (ui.publisher !== 'all' && b.publisher !== ui.publisher) return false;
 
-      // VN Release Year
       if (ui.year !== 'all') {
         const y = Number(b.vnReleaseYear) || 0;
         if (ui.year === '2020_2021') {
@@ -212,16 +260,14 @@
         }
       }
 
-      // Personal Status Filter
       if (ui.status !== 'all') {
         if (ui.status === 'unmarked') {
           if (rec.status) return false;
-        } else {
-          if (rec.status !== ui.status) return false;
+        } else if (rec.status !== ui.status) {
+          return false;
         }
       }
 
-      // Full-text Search (diacritic-insensitive)
       if (q) {
         const hay = removeDiacritics(
           [
@@ -229,9 +275,8 @@
             b.author,
             b.publisher,
             b.translator,
-            b.genre,
             b.origin,
-            (b.subgenres || []).join(' '),
+            bGenres.join(' '),
             b.summary,
             String(b.vnReleaseYear || '')
           ].join(' ')
@@ -245,7 +290,6 @@
       return true;
     });
 
-    // Sorting
     const sortMode = ui.view === 'timeline' ? 'vn_newest' : ui.sort;
     list.sort((a, b) => {
       if (sortMode === 'vn_newest') {
@@ -274,7 +318,6 @@
       if (sortMode === 'title_asc') {
         return a.title.localeCompare(b.title, 'vi');
       }
-      // featured default keeps custom books first then original curated order
       if (a._isCustom !== b._isCustom) return a._isCustom ? -1 : 1;
       return a._catalogIdx - b._catalogIdx;
     });
@@ -282,24 +325,22 @@
     return list;
   }
 
-  // --- Similar Books Recommendation Engine ---
+  // --- Similar Books Recommendation Engine (Multi-Genre Aware) ---
   function getSimilarBooks(book, count = 6) {
     const all = getAllBooks().filter((x) => x.id !== book.id);
-    const subSet = new Set(book.subgenres || []);
+    const gSet = new Set(getBookGenres(book));
     return all
       .map((cand) => {
         let score = 0;
-        if (cand.author === book.author) score += 55;
-        if (cand.origin === book.origin) score += 26;
-        if (cand.genre === book.genre) score += 28;
-        if (cand.publisher === book.publisher) score += 10;
-        (cand.subgenres || []).forEach((sg) => {
-          if (subSet.has(sg)) score += 12;
+        if (cand.author === book.author) score += 48;
+        if (cand.origin === book.origin) score += 22;
+        let overlap = 0;
+        getBookGenres(cand).forEach((g) => {
+          if (gSet.has(g)) overlap++;
         });
-        if (cand.vnReleaseYear && book.vnReleaseYear && Math.abs(cand.vnReleaseYear - book.vnReleaseYear) <= 2) {
-          score += 6;
-        }
-        score += Math.min(12, (cand.reviews || 0) / 15);
+        score += overlap * 18;
+        if (cand.publisher === book.publisher) score += 8;
+        score += Math.min(12, (cand.reviews || 0) / 20);
         return { cand, score };
       })
       .sort((a, b) => b.score - a.score)
@@ -307,11 +348,9 @@
       .map((x) => x.cand);
   }
 
-  // --- Populate Dynamic Dropdowns ---
+  // --- Dynamic Dropdowns ---
   function populateFilterDropdowns() {
     const all = getAllBooks();
-
-    // Authors sorted by count desc
     const authorCounts = {};
     const pubCounts = {};
     all.forEach((b) => {
@@ -324,9 +363,7 @@
     const sortedAuthors = Object.entries(authorCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'vi'));
     authorSel.innerHTML =
       `<option value="all">Tác giả: Tất cả (${sortedAuthors.length})</option>` +
-      sortedAuthors
-        .map(([name, cnt]) => `<option value="${escapeHtml(name)}">${escapeHtml(name)} (${cnt})</option>`)
-        .join('');
+      sortedAuthors.map(([n, c]) => `<option value="${escapeHtml(n)}">${escapeHtml(n)} (${c})</option>`).join('');
     authorSel.value = sortedAuthors.some(([n]) => n === prevAuth) ? prevAuth : 'all';
 
     const pubSel = document.getElementById('publisherFilter');
@@ -334,15 +371,25 @@
     const sortedPubs = Object.entries(pubCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'vi'));
     pubSel.innerHTML =
       `<option value="all">Nhà phát hành: Tất cả (${sortedPubs.length})</option>` +
-      sortedPubs
-        .map(([name, cnt]) => `<option value="${escapeHtml(name)}">${escapeHtml(name)} (${cnt})</option>`)
-        .join('');
+      sortedPubs.map(([n, c]) => `<option value="${escapeHtml(n)}">${escapeHtml(n)} (${c})</option>`).join('');
     pubSel.value = sortedPubs.some(([n]) => n === prevPub) ? prevPub : 'all';
+  }
+
+  function buildModalGenreCheckboxes() {
+    const wrap = document.getElementById('fGenresWrap');
+    if (!wrap) return;
+    wrap.innerHTML = ALL_GENRES.map(
+      (g) => `
+      <label class="genre-check-label">
+        <input type="checkbox" name="fGenres" value="${escapeHtml(g)}" />
+        <span>${escapeHtml(g)}</span>
+      </label>`
+    ).join('');
   }
 
   function updateCounters() {
     const all = getAllBooks();
-    document.getElementById('catalogCounter').textContent = `${all.length} đầu sách dịch tuyển chọn`;
+    document.getElementById('catalogCounter').textContent = `${all.length} tiểu thuyết dịch tuyển chọn`;
 
     let want = 0, reading = 0, read = 0;
     all.forEach((b) => {
@@ -359,7 +406,46 @@
     document.getElementById('mlRead').textContent = read;
   }
 
-  // --- Card Template ---
+  // --- Author Spotlight Banner ---
+  function renderAuthorSpotlight(allBooks) {
+    const el = document.getElementById('authorSpotlight');
+    if (ui.author === 'all' || ui.view === 'stats') {
+      el.style.display = 'none';
+      return;
+    }
+    const profile = getAuthorProfile(ui.author, allBooks);
+    if (!profile) {
+      el.style.display = 'none';
+      return;
+    }
+    const count = allBooks.filter((b) => b.author === ui.author).length;
+    const awardsHtml =
+      profile.awards && profile.awards.length
+        ? `<div class="author-awards-list">${profile.awards.map((aw) => `<span class="award-badge">✦ ${escapeHtml(aw)}</span>`).join('')}</div>`
+        : '';
+
+    el.style.display = 'block';
+    el.innerHTML = `
+      <div class="author-spot-top">
+        <div>
+          <p class="author-spot-eyebrow">HỒ SƠ TÁC GIẢ · ${escapeHtml(profile.country)}${profile.years ? ' · ' + escapeHtml(profile.years) : ''} · ${count} TÁC PHẨM</p>
+          <h2 class="author-spot-name">${escapeHtml(ui.author)}</h2>
+          ${profile.tagline ? `<p class="author-spot-tagline">${escapeHtml(profile.tagline)}</p>` : ''}
+        </div>
+        <button class="btn-ghost small" id="btnClearAuthorSpot">Xem tất cả tác giả</button>
+      </div>
+      <p class="author-spot-bio">${escapeHtml(profile.bio)}</p>
+      ${awardsHtml}
+    `;
+
+    document.getElementById('btnClearAuthorSpot').addEventListener('click', () => {
+      ui.author = 'all';
+      syncControlsToUi();
+      render();
+    });
+  }
+
+  // --- Card & List Templates ---
   function renderBookCard(book) {
     const rec = getRecord(book.id);
     const status = rec.status || '';
@@ -368,6 +454,7 @@
     const quickIcon = status === 'read' ? '✓' : status === 'reading' ? '◷' : status === 'want' ? '★' : '+';
     const quickTitle = status ? `Trạng thái: ${STATUS_LABELS[status]} (bấm để đổi nhanh)` : 'Thêm vào Muốn đọc';
     const quickClass = status ? `cover-quick-btn has-status status-${status}` : 'cover-quick-btn';
+    const bGenres = getBookGenres(book);
 
     const starsHtml = rec.rating
       ? `<span class="card-stars" title="Điểm của bạn">${'★'.repeat(rec.rating)}</span>`
@@ -386,13 +473,16 @@
         </div>
         <div class="card-info">
           <div class="card-kicker">
-            <span>${escapeHtml(book.genre)}</span>
-            <span>${escapeHtml(book.origin === 'Nhật Bản' ? 'Nhật Bản' : book.origin)}</span>
+            <span>${escapeHtml(book.origin)}</span>
+            <span>${escapeHtml(book.publisher)}</span>
           </div>
           <h3 class="card-title">${escapeHtml(book.title)}</h3>
           <div class="card-author">${escapeHtml(book.author)}</div>
+          <div class="card-genres">
+            ${bGenres.slice(0, 3).map((g) => `<span class="card-genre-pill">${escapeHtml(g.split(' / ')[0])}</span>`).join('')}
+          </div>
           <div class="card-meta-line">
-            <span>${escapeHtml(book.publisher)}${yr ? ` · ${yr}` : ''}</span>
+            <span>${yr ? `VN · ${yr}` : 'Ấn bản VN'}</span>
             ${starsHtml}
           </div>
         </div>
@@ -406,6 +496,7 @@
     const statusText = STATUS_LABELS[status];
     const yr = book.vnReleaseYear > 0 ? formatVnDate(book) : '—';
     const coverSrc = book.cover || fallbackCoverSvg(book.title, book.author);
+    const bGenres = getBookGenres(book).map((g) => g.split(' / ')[0]).join(' · ');
 
     return `
       <div class="list-row" data-id="${escapeHtml(book.id)}">
@@ -416,7 +507,7 @@
           <div class="list-sub">${escapeHtml(book.author)} · ${escapeHtml(book.origin)}</div>
         </div>
         <span class="list-cell hide-md">${escapeHtml(book.author)}</span>
-        <span class="list-cell hide-md">${escapeHtml(book.genre)}</span>
+        <span class="list-cell hide-md" title="${escapeHtml(bGenres)}">${escapeHtml(bGenres)}</span>
         <span class="list-cell hide-md">${escapeHtml(book.publisher)}</span>
         <span class="list-year">${escapeHtml(yr)}</span>
         <div>
@@ -433,21 +524,21 @@
     const desc = document.getElementById('heroDesc');
 
     if (ui.view === 'timeline') {
-      eyebrow.textContent = 'MỐC PHÁT HÀNH TIẾNG VIỆT · 2012 – 2026';
+      eyebrow.textContent = 'MỐC PHÁT HÀNH TIẾNG VIỆT · KINH ĐIỂN ĐẾN 2026';
       title.textContent = 'Mới xuất bản tại Việt Nam';
-      desc.textContent = 'Tra cứu chính xác độ mới phát hành của từng đầu sách dịch tại Việt Nam theo năm và ngày ra mắt từ Nhã Nam, IPM, NXB Trẻ, 1980 Books và Tiki.';
+      desc.textContent = 'Tra cứu độ mới phát hành của từng tiểu thuyết dịch tại Việt Nam theo năm và ngày ra mắt thực tế từ Nhã Nam, IPM, NXB Trẻ, 1980 Books & Tiki.';
     } else if (ui.view === 'my-list') {
       eyebrow.textContent = 'TỦ SÁCH CÁ NHÂN · READ LIST';
       title.textContent = 'Danh sách đọc của tôi';
-      desc.textContent = 'Quản lý các cuốn bạn muốn đọc, đang đọc và đã hoàn thành — kèm chấm điểm sao và ghi chú cảm nhận cá nhân lưu trực tiếp trên thiết bị.';
+      desc.textContent = 'Quản lý các cuốn bạn muốn đọc, đang đọc và đã hoàn thành — kèm chấm điểm sao và ghi chú cảm nhận cá nhân lưu trên trình duyệt.';
     } else if (ui.view === 'stats') {
       eyebrow.textContent = 'HỒ SƠ ĐỌC SÁCH · THỐNG KÊ';
       title.textContent = 'Tiến độ & gu đọc cá nhân';
-      desc.textContent = 'Theo dõi mục tiêu đọc trong năm, phân bố thể loại, tác giả, nhà phát hành và xem lại toàn bộ ghi chú sách của bạn.';
+      desc.textContent = 'Theo dõi mục tiêu đọc năm, phân bố đa thể loại, tác giả, nhà phát hành và xem lại toàn bộ ghi chú sách của bạn.';
     } else {
-      eyebrow.textContent = 'VĂN HỌC DỊCH TIẾNG VIỆT · TUYỂN CHỌN';
+      eyebrow.textContent = 'TIỂU THUYẾT DỊCH TIẾNG VIỆT · 100% FICTION';
       title.textContent = 'Thư mục sách cần đọc';
-      desc.textContent = 'Tuyển tập hơn 300 sách dịch tiếng Việt tuyển chọn — ưu tiên văn học trinh thám, giật gân Nhật Bản cùng các kiệt tác Mystery, Thriller, Fiction & Fantasy từ kinh điển đến mới xuất bản 2026.';
+      desc.textContent = 'Kho tiểu thuyết dịch thuần túy (không phi hư cấu / self-help) — kết hợp kinh điển dễ đọc với trinh thám, giật gân Nhật Bản, châu Á và Âu–Mỹ từ xưa đến mới xuất bản 2026.';
     }
   }
 
@@ -455,7 +546,7 @@
     return (
       ui.search.trim() !== '' ||
       ui.origin !== 'all' ||
-      ui.genre !== 'all' ||
+      ui.genres.size > 0 ||
       ui.author !== 'all' ||
       ui.publisher !== 'all' ||
       ui.year !== 'all' ||
@@ -464,6 +555,7 @@
   }
 
   function render() {
+    const allBooks = getAllBooks();
     renderHeroText();
     updateCounters();
 
@@ -478,6 +570,7 @@
       myListBar.style.display = 'none';
       timelineJump.style.display = 'none';
       catalogCont.style.display = 'none';
+      document.getElementById('authorSpotlight').style.display = 'none';
       statsView.style.display = 'block';
       renderStats();
       return;
@@ -489,8 +582,11 @@
     myListBar.style.display = ui.view === 'my-list' ? 'flex' : 'none';
     document.getElementById('btnResetFilters').style.display = hasActiveFilters() ? 'inline-block' : 'none';
 
+    renderAuthorSpotlight(allBooks);
+
     const filtered = getFilteredBooks();
-    document.getElementById('resultMeta').textContent = `${filtered.length} đầu sách`;
+    const genreHint = ui.genres.size > 1 ? ` · Giao ${ui.genres.size} thể loại` : '';
+    document.getElementById('resultMeta').textContent = `${filtered.length} đầu sách${genreHint}`;
 
     const gridEl = document.getElementById('booksGrid');
     const listEl = document.getElementById('booksList');
@@ -577,12 +673,7 @@
       .map(([k, arr]) => `<button class="year-jump-btn" data-jump="tl-${escapeHtml(k)}">${escapeHtml(k)} (${arr.length})</button>`)
       .join('');
 
-    const tagMap = {
-      '2026': 'Mới nhất tại VN',
-      '2025': 'Phát hành 2025',
-      '2024': 'Phát hành 2024',
-      '2023': 'Phát hành 2023'
-    };
+    const tagMap = { '2026': 'Mới nhất tại VN', '2025': 'Phát hành 2025', '2024': 'Phát hành 2024', '2023': 'Phát hành 2023' };
 
     container.innerHTML = nonEmpty
       .map(([key, arr]) => {
@@ -626,12 +717,11 @@
     const goal = Math.max(1, Number(userState.goalYear) || 24);
     const pct = Math.min(100, Math.round((readThisYear / goal) * 100));
 
-    // Decide dataset for breakdown charts (personal saved if >= 3 books, else whole library!)
     const usePersonal = myBooks.length >= 3;
     const pool = usePersonal ? myBooks : all;
     const poolLabel = usePersonal ? 'Tủ sách của bạn' : 'Toàn bộ thư viện';
 
-    const topMap = (fn, limit = 7) => {
+    const topSingle = (fn, limit = 7) => {
       const m = {};
       pool.forEach((b) => {
         const k = fn(b);
@@ -639,6 +729,14 @@
       });
       return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, limit);
     };
+
+    const genreMap = {};
+    pool.forEach((b) => {
+      getBookGenres(b).forEach((g) => {
+        genreMap[g] = (genreMap[g] || 0) + 1;
+      });
+    });
+    const topGenres = Object.entries(genreMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
 
     const renderBars = (entries) => {
       const max = entries.length ? entries[0][1] : 1;
@@ -656,10 +754,9 @@
         .join('')}</div>`;
     };
 
-    const topGenres = topMap((b) => b.genre, 6);
-    const topAuthors = topMap((b) => b.author, 7);
-    const topPubs = topMap((b) => b.publisher, 7);
-    const topOrigins = topMap((b) => b.origin, 5);
+    const topAuthors = topSingle((b) => b.author, 8);
+    const topPubs = topSingle((b) => b.publisher, 8);
+    const topOrigins = topSingle((b) => b.origin, 5);
 
     const notesHtml = notedBooks.length
       ? `<div class="notes-feed">${notedBooks
@@ -691,9 +788,9 @@
           <div class="kpi-sub">Trong danh sách chờ đọc</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Tổng kho thư viện</div>
+          <div class="kpi-label">Tổng kho tiểu thuyết</div>
           <div class="kpi-val">${all.length}</div>
-          <div class="kpi-sub">${all.filter((b) => b.origin === 'Nhật Bản').length} cuốn văn học Nhật Bản</div>
+          <div class="kpi-sub">${all.filter((b) => b.origin === 'Nhật Bản').length} Nhật · ${all.filter((b) => b.origin === 'Châu Á khác').length} Châu Á · ${all.filter((b) => b.origin === 'Âu - Mỹ').length} Âu-Mỹ</div>
         </div>
       </div>
 
@@ -714,7 +811,7 @@
 
       <div class="stats-two-col">
         <div class="stats-panel">
-          <div class="section-heading">Phân bố thể loại (${poolLabel})</div>
+          <div class="section-heading">Phân bố đa thể loại (${poolLabel})</div>
           ${renderBars(topGenres)}
         </div>
         <div class="stats-panel">
@@ -725,7 +822,7 @@
 
       <div class="stats-two-col">
         <div class="stats-panel">
-          <div class="section-heading">Tác giả nổi bật</div>
+          <div class="section-heading">Tác giả nhiều tác phẩm nhất</div>
           ${renderBars(topAuthors)}
         </div>
         <div class="stats-panel">
@@ -754,11 +851,17 @@
 
   // --- Book Detail Slide-over Drawer ---
   function openBookDrawer(bookId) {
-    const book = getAllBooks().find((b) => b.id === bookId);
+    const allBooks = getAllBooks();
+    const book = allBooks.find((b) => b.id === bookId);
     if (!book) return;
     ui.activeBookId = bookId;
 
     const rec = getRecord(book.id);
+    const bGenres = getBookGenres(book);
+    const paras = getBookParagraphs(book);
+    const authorProf = getAuthorProfile(book.author, allBooks);
+    const authorBookCount = allBooks.filter((b) => b.author === book.author).length;
+
     const coverSrc = book.cover || fallbackCoverSvg(book.title, book.author);
     const qEncoded = encodeURIComponent(`${book.title} ${book.author}`);
     const fahasaUrl = `https://www.fahasa.com/searchengine?q=${qEncoded}`;
@@ -772,11 +875,30 @@
         ? `<a class="store-link primary" href="${escapeHtml(book.sourceUrl)}" target="_blank" rel="noopener">Nhã Nam chính hãng ↗</a>`
         : '';
 
-    const outlineItems = Array.isArray(book.outline) && book.outline.length
-      ? book.outline
-      : [{ heading: 'Nội dung chính', text: book.summary || 'Đang cập nhật tóm tắt chi tiết.' }];
-
     const similar = getSimilarBooks(book, 6);
+
+    const authorBioHtml = authorProf
+      ? `
+      <div class="drawer-section">
+        <div class="section-heading">Giới thiệu tác giả</div>
+        <div class="author-bio-card">
+          <div class="author-bio-header">
+            <h3 class="author-bio-name">${escapeHtml(book.author)}</h3>
+            <span class="author-bio-meta">${escapeHtml(authorProf.country)}${authorProf.years ? ' · ' + escapeHtml(authorProf.years) : ''}</span>
+          </div>
+          ${authorProf.tagline ? `<p class="author-bio-tagline">${escapeHtml(authorProf.tagline)}</p>` : ''}
+          <p class="author-bio-text">${escapeHtml(authorProf.bio)}</p>
+          ${
+            authorProf.awards && authorProf.awards.length
+              ? `<div class="author-awards-list">${authorProf.awards.map((aw) => `<span class="award-badge">✦ ${escapeHtml(aw)}</span>`).join('')}</div>`
+              : ''
+          }
+          <div class="author-bio-actions">
+            <button class="btn-ghost small" id="btnViewAllByAuthor">Xem tất cả ${authorBookCount} tác phẩm của ${escapeHtml(book.author)} →</button>
+          </div>
+        </div>
+      </div>`
+      : '';
 
     document.getElementById('drawerIndex').textContent = `№ ${String(book._catalogIdx).padStart(3, '0')} · ${book.origin.toUpperCase()}`;
 
@@ -788,12 +910,11 @@
         </div>
         <div>
           <div class="drawer-badges">
-            <span class="meta-tag solid">${escapeHtml(book.genre)}</span>
-            <span class="meta-tag">${escapeHtml(book.origin)}</span>
-            ${(book.subgenres || []).slice(0, 2).map((sg) => `<span class="meta-tag">${escapeHtml(sg)}</span>`).join('')}
+            <span class="meta-tag solid">${escapeHtml(book.origin)}</span>
+            ${bGenres.map((g) => `<span class="meta-tag">${escapeHtml(g)}</span>`).join('')}
           </div>
           <h2 class="drawer-title" id="drawerTitle">${escapeHtml(book.title)}</h2>
-          <button class="drawer-author" id="drawerFilterAuthor" title="Xem tất cả sách của tác giả này">${escapeHtml(book.author)}</button>
+          <button class="drawer-author" id="drawerFilterAuthor" title="Xem tất cả sách và tiểu sử tác giả">${escapeHtml(book.author)}</button>
 
           <div class="specs-grid">
             <div class="spec-item">
@@ -835,25 +956,19 @@
         <span class="note-saved-hint" id="noteSavedHint">Tự động lưu trên trình duyệt của bạn.</span>
       </div>
 
-      <!-- Summary & Structured Content Outline -->
+      <!-- Verbatim Book Summary from Bookstore / Publisher -->
       <div class="drawer-section">
-        <div class="section-heading">Tóm tắt &amp; Đề mục nội dung sách</div>
-        <p class="summary-lead">${escapeHtml(book.summary || '')}</p>
-        <div class="outline-list">
-          ${outlineItems
-            .map(
-              (item, idx) => `
-            <div class="outline-item">
-              <span class="outline-num">${String(idx + 1).padStart(2, '0')}</span>
-              <div>
-                <h4 class="outline-heading">${escapeHtml(item.heading)}</h4>
-                <p class="outline-text">${escapeHtml(item.text)}</p>
-              </div>
-            </div>`
-            )
-            .join('')}
+        <div class="section-heading">
+          Giới thiệu nội dung sách
+          <span class="source-caption">· Nguồn: ${escapeHtml(book.source || book.publisher || 'NXB')}</span>
+        </div>
+        <div class="verbatim-body">
+          ${paras.map((p) => `<p class="verbatim-para">${escapeHtml(p)}</p>`).join('')}
         </div>
       </div>
+
+      <!-- Author Bio & Awards Card -->
+      ${authorBioHtml}
 
       <!-- Quick Bookstore & Reference Links -->
       <div class="drawer-section">
@@ -887,19 +1002,27 @@
       </div>
     `;
 
-    // Bind drawer interactions
     body.scrollTop = 0;
 
-    document.getElementById('drawerFilterAuthor').addEventListener('click', () => {
+    const filterByThisAuthor = () => {
       closeBookDrawer();
       ui.view = 'catalog';
+      ui.search = '';
       ui.author = book.author;
       ui.origin = 'all';
-      ui.genre = 'all';
+      ui.genres.clear();
+      ui.publisher = 'all';
+      ui.year = 'all';
+      ui.status = 'all';
       syncControlsToUi();
       render();
-      showToast(`Đang lọc sách của ${book.author}`);
-    });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`Đang xem hồ sơ & sách của ${book.author}`);
+    };
+
+    document.getElementById('drawerFilterAuthor').addEventListener('click', filterByThisAuthor);
+    const viewAllBtn = document.getElementById('btnViewAllByAuthor');
+    if (viewAllBtn) viewAllBtn.addEventListener('click', filterByThisAuthor);
 
     document.getElementById('drawerStatusGroup').addEventListener('click', (e) => {
       const btn = e.target.closest('.seg-btn');
@@ -959,32 +1082,33 @@
     const form = document.getElementById('bookForm');
     form.reset();
     const delBtn = document.getElementById('btnDeleteCustomBook');
+    const cbs = form.querySelectorAll('input[name="fGenres"]');
+    cbs.forEach((cb) => (cb.checked = false));
 
     if (editBookId) {
       const book = getAllBooks().find((b) => b.id === editBookId);
       if (!book) return;
       const rec = getRecord(book.id);
+      const bGenres = getBookGenres(book);
       document.getElementById('bookModalTitle').textContent = 'Chỉnh sửa thông tin sách';
       document.getElementById('fBookId').value = book.id;
       document.getElementById('fTitle').value = book.title || '';
       document.getElementById('fAuthor').value = book.author || '';
       document.getElementById('fOrigin').value = book.origin || 'Nhật Bản';
-      document.getElementById('fGenre').value = book.genre || 'Trinh thám';
+      cbs.forEach((cb) => (cb.checked = bGenres.includes(cb.value)));
       document.getElementById('fPublisher').value = book.publisher || '';
       document.getElementById('fReleaseDate').value = book.vnReleaseDate || (book.vnReleaseYear ? String(book.vnReleaseYear) : '');
       document.getElementById('fPages').value = book.pages || '';
       document.getElementById('fTranslator').value = book.translator || '';
       document.getElementById('fStatus').value = rec.status || '';
       document.getElementById('fCover').value = book.cover || '';
-      document.getElementById('fSummary').value = book.summary || '';
-      document.getElementById('fOutline').value = (book.outline || [])
-        .map((o) => `${o.heading}: ${o.text}`)
-        .join('\n');
+      document.getElementById('fDescription').value = getBookParagraphs(book).join('\n\n');
       delBtn.style.display = book._isCustom ? 'inline-block' : 'none';
     } else {
       document.getElementById('bookModalTitle').textContent = 'Thêm sách mới vào Read List';
       document.getElementById('fBookId').value = '';
       document.getElementById('fStatus').value = 'want';
+      cbs.forEach((cb) => { if (cb.value === 'Trinh thám') cb.checked = true; });
       delBtn.style.display = 'none';
     }
 
@@ -1002,6 +1126,9 @@
     const author = document.getElementById('fAuthor').value.trim();
     if (!title || !author) return;
 
+    const checkedGenres = Array.from(document.querySelectorAll('#fGenresWrap input[name="fGenres"]:checked')).map((i) => i.value);
+    const genres = checkedGenres.length ? checkedGenres : ['Văn học hiện đại'];
+
     const relRaw = document.getElementById('fReleaseDate').value.trim();
     let vnReleaseYear = 0;
     let vnReleaseDate = '';
@@ -1015,34 +1142,24 @@
       vnReleaseDate = `${vnReleaseYear}-01-01`;
     }
 
-    const outlineRaw = document.getElementById('fOutline').value.trim();
-    const outline = outlineRaw
-      ? outlineRaw
-          .split('\n')
-          .map((line) => line.trim())
-          .filter(Boolean)
-          .map((line, i) => {
-            const idx = line.indexOf(':');
-            if (idx > 0 && idx < 45) {
-              return { heading: line.slice(0, idx).trim(), text: line.slice(idx + 1).trim() };
-            }
-            return { heading: `Điểm nhấn ${i + 1}`, text: line };
-          })
-      : [];
+    const descRaw = document.getElementById('fDescription').value.trim();
+    const paragraphs = descRaw
+      ? descRaw.split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean)
+      : [`${title} — ${author}.`];
 
     const payload = {
       title,
       author,
       origin: document.getElementById('fOrigin').value,
-      genre: document.getElementById('fGenre').value,
+      genres,
       publisher: document.getElementById('fPublisher').value.trim() || 'Tự thêm',
       vnReleaseDate,
       vnReleaseYear,
       pages: Number(document.getElementById('fPages').value) || 0,
       translator: document.getElementById('fTranslator').value.trim(),
       cover: document.getElementById('fCover').value.trim(),
-      summary: document.getElementById('fSummary').value.trim() || `${title} — ${author}.`,
-      outline
+      summary: paragraphs[0],
+      paragraphs
     };
 
     const chosenStatus = document.getElementById('fStatus').value;
@@ -1065,12 +1182,10 @@
       const newId = 'custom_' + Date.now();
       const newBook = {
         id: newId,
-        subgenres: [payload.genre],
         printingHouse: '',
         rating: 0,
         reviews: 0,
         sold: 0,
-        price: 0,
         favoriteAuthor: false,
         source: 'Cá nhân',
         sourceUrl: '',
@@ -1088,18 +1203,12 @@
 
   // --- Backup / Export & Import ---
   function exportBackup() {
-    const data = {
-      app: 'SHIORI_READLIST',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      state: userState
-    };
+    const data = { app: 'SHIORI_READLIST', version: 2, exportedAt: new Date().toISOString(), state: userState };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const dateStr = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `shiori-readlist-backup-${dateStr}.json`;
+    a.download = `shiori-readlist-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     document.getElementById('backupStatus').textContent = 'Đã xuất file sao lưu thành công.';
@@ -1111,9 +1220,7 @@
       try {
         const parsed = JSON.parse(reader.result);
         const st = parsed.state || parsed;
-        if (!st || typeof st !== 'object' || !('records' in st)) {
-          throw new Error('Định dạng JSON không hợp lệ');
-        }
+        if (!st || typeof st !== 'object' || !('records' in st)) throw new Error('Invalid');
         userState = {
           theme: st.theme || userState.theme,
           goalYear: st.goalYear || 24,
@@ -1134,18 +1241,20 @@
     reader.readAsText(file);
   }
 
-  // --- Theme ---
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     document.getElementById('themeIconSun').style.display = theme === 'dark' ? 'none' : 'block';
     document.getElementById('themeIconMoon').style.display = theme === 'dark' ? 'block' : 'none';
   }
 
-  // --- Sync UI controls with state ---
   function syncControlsToUi() {
     document.querySelectorAll('.nav-tab').forEach((t) => t.classList.toggle('active', t.dataset.view === ui.view));
     document.querySelectorAll('#originPills .pill').forEach((p) => p.classList.toggle('active', p.dataset.origin === ui.origin));
-    document.querySelectorAll('#genrePills .pill').forEach((p) => p.classList.toggle('active', p.dataset.genre === ui.genre));
+    document.querySelectorAll('#genrePills .pill').forEach((p) => {
+      const g = p.dataset.genre;
+      if (g === 'all') p.classList.toggle('active', ui.genres.size === 0);
+      else p.classList.toggle('active', ui.genres.has(g));
+    });
     document.querySelectorAll('.mylist-tab').forEach((t) => t.classList.toggle('active', t.dataset.ml === ui.myListSub));
     document.getElementById('searchInput').value = ui.search;
     document.getElementById('searchClear').style.display = ui.search ? 'block' : 'none';
@@ -1161,7 +1270,7 @@
   function resetFilters() {
     ui.search = '';
     ui.origin = 'all';
-    ui.genre = 'all';
+    ui.genres.clear();
     ui.author = 'all';
     ui.publisher = 'all';
     ui.year = 'all';
@@ -1174,11 +1283,11 @@
   // --- Bind Events ---
   function init() {
     applyTheme(userState.theme);
+    buildModalGenreCheckboxes();
     populateFilterDropdowns();
     syncControlsToUi();
     render();
 
-    // Navigation
     document.querySelectorAll('.nav-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         ui.view = tab.dataset.view;
@@ -1194,7 +1303,6 @@
       resetFilters();
     });
 
-    // Search
     const searchEl = document.getElementById('searchInput');
     const clearEl = document.getElementById('searchClear');
     searchEl.addEventListener('input', () => {
@@ -1211,7 +1319,6 @@
       searchEl.focus();
     });
 
-    // Pills
     document.getElementById('originPills').addEventListener('click', (e) => {
       const btn = e.target.closest('.pill');
       if (!btn) return;
@@ -1221,16 +1328,22 @@
       render();
     });
 
+    // Multi-genre toggle pills!
     document.getElementById('genrePills').addEventListener('click', (e) => {
       const btn = e.target.closest('.pill');
       if (!btn) return;
-      ui.genre = btn.dataset.genre;
+      const g = btn.dataset.genre;
+      if (g === 'all') {
+        ui.genres.clear();
+      } else {
+        if (ui.genres.has(g)) ui.genres.delete(g);
+        else ui.genres.add(g);
+      }
       ui.visibleCount = PAGE_SIZE;
       syncControlsToUi();
       render();
     });
 
-    // Dropdowns
     document.getElementById('authorFilter').addEventListener('change', (e) => {
       ui.author = e.target.value;
       ui.visibleCount = PAGE_SIZE;
@@ -1257,19 +1370,9 @@
       render();
     });
 
-    // Layout Toggle
-    document.getElementById('btnViewGrid').addEventListener('click', () => {
-      ui.layout = 'grid';
-      syncControlsToUi();
-      render();
-    });
-    document.getElementById('btnViewList').addEventListener('click', () => {
-      ui.layout = 'list';
-      syncControlsToUi();
-      render();
-    });
+    document.getElementById('btnViewGrid').addEventListener('click', () => { ui.layout = 'grid'; syncControlsToUi(); render(); });
+    document.getElementById('btnViewList').addEventListener('click', () => { ui.layout = 'list'; syncControlsToUi(); render(); });
 
-    // My List sub-tabs
     document.getElementById('myListBar').addEventListener('click', (e) => {
       const btn = e.target.closest('.mylist-tab');
       if (!btn) return;
@@ -1278,7 +1381,6 @@
       render();
     });
 
-    // Timeline jump buttons
     document.getElementById('timelineJump').addEventListener('click', (e) => {
       const btn = e.target.closest('.year-jump-btn');
       if (!btn) return;
@@ -1286,22 +1388,14 @@
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
-    // Reset & Load More
     document.getElementById('btnResetFilters').addEventListener('click', resetFilters);
     document.getElementById('btnEmptyReset').addEventListener('click', () => {
       if (ui.view === 'my-list') ui.view = 'catalog';
       resetFilters();
     });
-    document.getElementById('btnLoadMore').addEventListener('click', () => {
-      ui.visibleCount += PAGE_SIZE;
-      render();
-    });
-    document.getElementById('btnShowAll').addEventListener('click', () => {
-      ui.visibleCount = 9999;
-      render();
-    });
+    document.getElementById('btnLoadMore').addEventListener('click', () => { ui.visibleCount += PAGE_SIZE; render(); });
+    document.getElementById('btnShowAll').addEventListener('click', () => { ui.visibleCount = 9999; render(); });
 
-    // Delegated clicks on cards, rows, quick status cycle, and note cards
     document.getElementById('catalogContainer').addEventListener('click', (e) => {
       const quickBtn = e.target.closest('[data-quick-id]');
       if (quickBtn) {
@@ -1315,7 +1409,6 @@
         showToast(next ? `Đã đánh dấu: ${STATUS_LABELS[next]}` : 'Đã bỏ khỏi danh sách');
         return;
       }
-
       const item = e.target.closest('[data-id]');
       if (item) openBookDrawer(item.dataset.id);
     });
@@ -1325,14 +1418,12 @@
       if (nc) openBookDrawer(nc.dataset.openId);
     });
 
-    // Drawer controls
     document.getElementById('drawerBackdrop').addEventListener('click', closeBookDrawer);
     document.getElementById('btnCloseDrawer').addEventListener('click', closeBookDrawer);
     document.getElementById('btnEditCurrentBook').addEventListener('click', () => {
       if (ui.activeBookId) openBookModal(ui.activeBookId);
     });
 
-    // Add/Edit Modal
     document.getElementById('btnAddBook').addEventListener('click', () => openBookModal(null));
     document.getElementById('btnCloseBookModal').addEventListener('click', closeBookModal);
     document.getElementById('btnCancelBookModal').addEventListener('click', closeBookModal);
@@ -1350,7 +1441,6 @@
       showToast('Đã xóa sách khỏi danh mục');
     });
 
-    // Backup Modal
     document.getElementById('btnBackup').addEventListener('click', () => {
       document.getElementById('backupStatus').textContent = '';
       document.getElementById('backupModalBackdrop').classList.add('open');
@@ -1367,14 +1457,12 @@
       e.target.value = '';
     });
 
-    // Theme Toggle
     document.getElementById('btnTheme').addEventListener('click', () => {
       userState.theme = userState.theme === 'dark' ? 'light' : 'dark';
       saveState();
       applyTheme(userState.theme);
     });
 
-    // Keyboard ESC to close modals/drawer
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeBookModal();
